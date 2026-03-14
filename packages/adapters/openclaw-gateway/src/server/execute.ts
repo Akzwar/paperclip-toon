@@ -3,6 +3,7 @@ import type {
   AdapterExecutionResult,
   AdapterRuntimeServiceReport,
 } from "@paperclipai/adapter-utils";
+import { encode, decodeAuto } from "@paperclipai/adapter-utils";
 import { asNumber, asString, buildPaperclipEnv, parseObject } from "@paperclipai/adapter-utils/server-utils";
 import crypto, { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
@@ -71,6 +72,7 @@ type GatewayClientOptions = {
   headers: Record<string, string>;
   onEvent: (frame: GatewayEventFrame) => Promise<void> | void;
   onLog: AdapterExecutionContext["onLog"];
+  preferToon?: boolean;
 };
 
 type GatewayClientRequestOptions = {
@@ -599,6 +601,7 @@ class GatewayWsClient {
   private challengePromise: Promise<string>;
   private resolveChallenge!: (nonce: string) => void;
   private rejectChallenge!: (err: Error) => void;
+  private encoding: "json" | "toon" = "json";
 
   constructor(private readonly opts: GatewayClientOptions) {
     this.challengePromise = new Promise<string>((resolve, reject) => {
@@ -664,9 +667,21 @@ class GatewayWsClient {
     const nonce = await withTimeout(this.challengePromise, timeoutMs, "gateway connect challenge timeout");
     const signedConnectParams = buildConnectParams(nonce);
 
+    // Advertise TOON encoding support to server for negotiation.
+    // Server responds with encoding: "toon" in hello if it supports it.
+    if (this.opts.preferToon) {
+      signedConnectParams.encodings = ["toon", "json"];
+    }
+
     const hello = await this.request<Record<string, unknown> | null>("connect", signedConnectParams, {
       timeoutMs,
     });
+
+    // Negotiate encoding from hello response.
+    if (this.opts.preferToon && hello?.encoding === "toon") {
+      this.encoding = "toon";
+      void this.opts.onLog("stdout", "[openclaw-gateway] encoding negotiated: toon\n");
+    }
 
     return hello;
   }
@@ -688,7 +703,7 @@ class GatewayWsClient {
       params,
     };
 
-    const payload = JSON.stringify(frame);
+    const payload = encode(frame, this.encoding);
     const requestPromise = new Promise<T>((resolve, reject) => {
       const timer =
         opts.timeoutMs > 0
@@ -727,7 +742,7 @@ class GatewayWsClient {
   private handleMessage(raw: string) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(raw);
+      parsed = decodeAuto(raw);
     } catch {
       return;
     }
@@ -805,6 +820,7 @@ async function autoApproveDevicePairing(params: {
     headers: params.headers,
     onEvent: () => {},
     onLog: params.onLog,
+    preferToon: true,
   });
 
   try {
@@ -1179,6 +1195,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       headers,
       onEvent,
       onLog: ctx.onLog,
+      preferToon: true,
     });
 
     try {
