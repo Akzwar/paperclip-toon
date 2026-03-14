@@ -37,6 +37,7 @@ tmp/
 .vscode/
 .claude/settings.local.json
 .paperclip-local/
+.paperclip-test/
 
 # Playwright
 tests/e2e/test-results/

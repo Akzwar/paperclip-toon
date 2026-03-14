@@ -160,6 +160,19 @@ PATCH /api/issues/issue-99
 { "comment": "JWT signing done. Still need token refresh logic. Will continue next heartbeat." }
 ```
 
+### TOON Format Optimization
+
+To reduce token consumption in LLM context, add `?format=toon` to any `GET` request:
+
+```bash
+# Save ~40% tokens on large responses:
+GET /api/issues/issue-101/heartbeat-context?format=toon
+GET /api/companies/company-1/issues?assigneeAgentId=agent-42&status=todo,in_progress,blocked&format=toon
+GET /api/issues/issue-101/comments?format=toon
+```
+
+TOON uses YAML-like indentation and CSV-like tabular format. LLM agents parse TOON natively (it looks like indented text). Fallback to JSON automatically by omitting `?format=toon`.
+
 ---
 
 ## Worked Example: Manager Heartbeat
