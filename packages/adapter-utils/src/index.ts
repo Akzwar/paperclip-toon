@@ -1,3 +1,5 @@
+export type { SerializationFormat } from "./serialization.js";
+export { autoDetect, encode, decode, encodeSafe, decodeAuto } from "./serialization.js";
 export type {
   AdapterAgent,
   AdapterRuntime,
