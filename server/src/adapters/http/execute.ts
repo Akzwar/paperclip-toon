@@ -1,8 +1,9 @@
 import type { AdapterExecutionContext, AdapterExecutionResult } from "../types.js";
 import { asString, asNumber, parseObject } from "../utils.js";
+import { encode } from "@paperclipai/adapter-utils";
 
 export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExecutionResult> {
-  const { config, runId, agent, context } = ctx;
+  const { config, runId, agent, context, serializationFormat } = ctx;
   const url = asString(config.url, "");
   if (!url) throw new Error("HTTP adapter missing url");
 
@@ -12,6 +13,10 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   const payloadTemplate = parseObject(config.payloadTemplate);
   const body = { ...payloadTemplate, agentId: agent.id, runId, context };
 
+  const useToon = serializationFormat === "toon";
+  const contentType = useToon ? "text/toon" : "application/json";
+  const bodyStr = useToon ? encode(body, "toon") : JSON.stringify(body);
+
   const controller = new AbortController();
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
@@ -19,10 +24,10 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     const res = await fetch(url, {
       method,
       headers: {
-        "content-type": "application/json",
+        "content-type": contentType,
         ...headers,
       },
-      body: JSON.stringify(body),
+      body: bodyStr,
       ...(timer ? { signal: controller.signal } : {}),
     });
 

@@ -2,6 +2,8 @@
 // Minimal adapter-facing interfaces (no drizzle dependency)
 // ---------------------------------------------------------------------------
 
+import type { SerializationFormat } from "./serialization.js";
+
 export interface AdapterAgent {
   id: string;
   companyId: string;
@@ -109,6 +111,8 @@ export interface AdapterExecutionContext {
   runtime: AdapterRuntime;
   config: Record<string, unknown>;
   context: Record<string, unknown>;
+  /** Формат сериализации данных, передаваемых агенту. По умолчанию "json". */
+  serializationFormat?: SerializationFormat;
   onLog: (stream: "stdout" | "stderr", chunk: string) => Promise<void>;
   onMeta?: (meta: AdapterInvocationMeta) => Promise<void>;
   authToken?: string;
