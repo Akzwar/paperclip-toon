@@ -47,21 +47,26 @@ async function resolvePaperclipSkillsDir(): Promise<string | null> {
  * Create a tmpdir with `.claude/skills/` containing symlinks to skills from
  * the repo's `skills/` directory, so `--add-dir` makes Claude Code discover
  * them as proper registered skills.
+ *
+ * When `allowedSkills` is provided, only skills whose directory name is in the
+ * list are symlinked.  An empty array means "no skills".  `null`/`undefined`
+ * means "all skills" (backwards-compatible default).
  */
-async function buildSkillsDir(): Promise<string> {
+async function buildSkillsDir(allowedSkills?: string[] | null): Promise<string> {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-skills-"));
   const target = path.join(tmp, ".claude", "skills");
   await fs.mkdir(target, { recursive: true });
   const skillsDir = await resolvePaperclipSkillsDir();
   if (!skillsDir) return tmp;
+  if (Array.isArray(allowedSkills) && allowedSkills.length === 0) return tmp;
   const entries = await fs.readdir(skillsDir, { withFileTypes: true });
   for (const entry of entries) {
-    if (entry.isDirectory()) {
-      await fs.symlink(
-        path.join(skillsDir, entry.name),
-        path.join(target, entry.name),
-      );
-    }
+    if (!entry.isDirectory()) continue;
+    if (Array.isArray(allowedSkills) && !allowedSkills.includes(entry.name)) continue;
+    await fs.symlink(
+      path.join(skillsDir, entry.name),
+      path.join(target, entry.name),
+    );
   }
   return tmp;
 }
@@ -358,7 +363,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     extraArgs,
   } = runtimeConfig;
   const billingType = resolveClaudeBillingType(env);
-  const skillsDir = await buildSkillsDir();
+  const configSkills = config.skills;
+  const allowedSkills = Array.isArray(configSkills) ? configSkills.map(String) : null;
+  const skillsDir = await buildSkillsDir(allowedSkills);
 
   // When instructionsFilePath is configured, create a combined temp file that
   // includes both the file content and the path directive, so we only need
